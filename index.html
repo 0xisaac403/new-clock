@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clock</title>
+  <style>
+    :root {
+      --ink: #1c1915;
+      --paper: #f4efe6;
+      --ember: #c2410c;
+      --room: #141210;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at center, #2a241e 0%, var(--room) 68%);
+      color: var(--paper);
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.4rem;
+      padding: 2rem 1rem 3rem;
+    }
+
+    .dial {
+      width: min(78vw, 420px);
+      height: auto;
+      filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.45));
+    }
+
+    .face {
+      fill: var(--paper);
+    }
+
+    .ring {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 2;
+    }
+
+    .tick {
+      stroke: var(--ink);
+      stroke-linecap: round;
+    }
+
+    .tick.minor { stroke-width: 1.2; }
+    .tick.major { stroke-width: 2.4; }
+
+    .numeral {
+      fill: var(--ink);
+      font-family: Palatino, "Palatino Linotype", Georgia, serif;
+      font-size: 16px;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .hand {
+      stroke: var(--ink);
+      stroke-linecap: round;
+    }
+
+    .hand.hour { stroke-width: 5; }
+    .hand.minute { stroke-width: 3; }
+    .hand.second { stroke: var(--ember); stroke-width: 1.5; }
+
+    .cap {
+      fill: var(--ember);
+      stroke: var(--ink);
+      stroke-width: 2;
+    }
+
+    .readout {
+      text-align: center;
+    }
+
+    time {
+      display: block;
+      font-family: Palatino, "Palatino Linotype", Georgia, serif;
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+
+    .date {
+      margin: 0.35rem 0 0;
+      color: #d8d0c4;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="dial" viewBox="0 0 200 200" role="img" aria-label="Analog clock">
+      <circle class="face" cx="100" cy="100" r="96"></circle>
+      <circle class="ring" cx="100" cy="100" r="96"></circle>
+      <g id="ticks"></g>
+      <g id="numerals"></g>
+      <line id="hour" class="hand hour" x1="100" y1="108" x2="100" y2="52"></line>
+      <line id="minute" class="hand minute" x1="100" y1="114" x2="100" y2="34"></line>
+      <line id="second" class="hand second" x1="100" y1="122" x2="100" y2="28"></line>
+      <circle class="cap" cx="100" cy="100" r="4.5"></circle>
+    </svg>
+    <div class="readout">
+      <time id="digital" datetime="" aria-live="off"></time>
+      <p class="date" id="date"></p>
+    </div>
+  </main>
+  <script>
+    const ticks = document.getElementById("ticks");
+    const numerals = document.getElementById("numerals");
+    const hourHand = document.getElementById("hour");
+    const minuteHand = document.getElementById("minute");
+    const secondHand = document.getElementById("second");
+    const digital = document.getElementById("digital");
+    const dateLine = document.getElementById("date");
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const angle = (i / 60) * Math.PI * 2;
+      const inner = major ? 74 : 82;
+      const outer = 90;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("class", major ? "tick major" : "tick minor");
+      line.setAttribute("x1", String(100 + Math.sin(angle) * inner));
+      line.setAttribute("y1", String(100 - Math.cos(angle) * inner));
+      line.setAttribute("x2", String(100 + Math.sin(angle) * outer));
+      line.setAttribute("y2", String(100 - Math.cos(angle) * outer));
+      ticks.appendChild(line);
+    }
+
+    ["12", "3", "6", "9"].forEach((label, index) => {
+      const angle = index * Math.PI / 2;
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("class", "numeral");
+      text.setAttribute("x", String(100 + Math.sin(angle) * 60));
+      text.setAttribute("y", String(100 - Math.cos(angle) * 60));
+      text.textContent = label;
+      numerals.appendChild(text);
+    });
+
+    function paint() {
+      const now = new Date();
+      const ms = smooth ? now.getMilliseconds() : 0;
+      const seconds = now.getSeconds() + ms / 1000;
+      const minutes = now.getMinutes() + seconds / 60;
+      const hours = (now.getHours() % 12) + minutes / 60;
+
+      hourHand.setAttribute("transform", `rotate(${hours * 30} 100 100)`);
+      minuteHand.setAttribute("transform", `rotate(${minutes * 6} 100 100)`);
+      secondHand.setAttribute("transform", `rotate(${seconds * 6} 100 100)`);
+
+      digital.textContent = now.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      digital.dateTime = now.toISOString();
+      dateLine.textContent = now.toLocaleDateString([], {
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      });
+
+      requestAnimationFrame(paint);
+    }
+
+    paint();
+  </script>
+</body>
+</html>
